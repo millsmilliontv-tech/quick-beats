@@ -155,11 +155,19 @@ export async function refreshBeats() {
 }
 
 // ---------- import ----------
-export async function takeSharedFiles() {
-  const url = new URL(location.href);
-  const files = await db.drainShareInbox().catch(() => [] as File[]);
-  if (url.searchParams.has('share')) history.replaceState(null, '', url.pathname);
-  if (files.length) await handleFiles(files);
+let taking: Promise<void> | null = null;
+export function takeSharedFiles(): Promise<void> {
+  // Serialize: the SW's message and the ?share=1 page load can both trigger this.
+  const run = async () => {
+    const url = new URL(location.href);
+    if (url.searchParams.has('share')) history.replaceState(null, '', url.pathname);
+    const { files, keys } = await db.readShareInbox().catch(() => ({ files: [] as File[], keys: [] as IDBValidKey[] }));
+    if (!files.length) return;
+    await handleFiles(files);
+    await db.ackShareInbox(keys); // only now: duplicates from a double run are skipped by hash
+  };
+  taking = (taking || Promise.resolve()).then(run, run);
+  return taking;
 }
 
 export async function handleFiles(files: File[]) {

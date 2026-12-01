@@ -67,19 +67,29 @@ function done(tx: IDBTransaction): Promise<void> {
 }
 
 // Inbox written by the service worker's share-target handler (separate DB so versions never clash).
-export async function drainShareInbox(): Promise<File[]> {
-  const db: IDBDatabase = await new Promise((res, rej) => {
+// Files stay in the inbox until they've been imported (ackShareInbox), so a reload/navigation mid-import loses nothing.
+function openInbox(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
     const r = indexedDB.open('quick-beats-inbox', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('files', { autoIncrement: true });
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
-  const items: { name: string; type: string; data: ArrayBuffer }[] = await wrap(db.transaction('files').objectStore('files').getAll());
+}
+export async function readShareInbox(): Promise<{ files: File[]; keys: IDBValidKey[] }> {
+  const db = await openInbox();
+  const store = db.transaction('files').objectStore('files');
+  const [keys, items] = await Promise.all([wrap(store.getAllKeys()), wrap(store.getAll())]);
+  db.close();
+  return { keys, files: (items as { name: string; type: string; data: ArrayBuffer }[]).map((i) => new File([i.data], i.name, { type: i.type })) };
+}
+export async function ackShareInbox(keys: IDBValidKey[]) {
+  if (!keys.length) return;
+  const db = await openInbox();
   const tx = db.transaction('files', 'readwrite');
-  tx.objectStore('files').clear();
+  for (const k of keys) tx.objectStore('files').delete(k);
   await done(tx);
   db.close();
-  return items.map((i) => new File([i.data], i.name, { type: i.type }));
 }
 
 export async function storageEstimate(): Promise<{ usage: number; quota: number } | null> {

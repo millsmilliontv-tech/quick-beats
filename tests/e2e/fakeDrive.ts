@@ -53,7 +53,14 @@ export class FakeDrive {
   }
 
   async install(page: Page) {
-    // Google Identity Services: hands out a token immediately.
+    // Google Identity Services stand-in. Injected as an init script too, because WebKit doesn't let
+    // Playwright route <script> element loads; the app skips loading GIS when window.google exists.
+    await page.addInitScript((token) => {
+      (window as any).google = { accounts: { oauth2: {
+        initTokenClient: (c: any) => ({ requestAccessToken: () => setTimeout(() => c.callback({ access_token: token, expires_in: 3599, scope: c.scope }), 20) }),
+        revoke: (_t: string, cb?: () => void) => cb && cb(),
+      } } };
+    }, this.token);
     await page.route('https://accounts.google.com/gsi/client', (r) =>
       r.fulfill({
         contentType: 'text/javascript',
