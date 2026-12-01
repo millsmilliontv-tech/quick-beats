@@ -79,7 +79,8 @@ export class FakeDrive {
     const url = new URL(req.url());
     const method = req.method();
     this.calls.push(`${method} ${url.pathname}${url.search.includes('uploadType') ? '?' + url.searchParams.get('uploadType') : ''}`);
-    if (req.headers()['authorization'] !== `Bearer ${this.token}`) return route.fulfill({ headers: CORS, status: 401, json: { error: { message: 'bad token' } } });
+    const headers = await req.allHeaders(); // headers() omits Authorization on WebKit
+    if (headers['authorization'] !== `Bearer ${this.token}`) return route.fulfill({ headers: CORS, status: 401, json: { error: { message: 'bad token' } } });
     const m = /^\/(upload\/)?drive\/v3\/files(?:\/([^/]+))?$/.exec(url.pathname);
     if (!m) return route.fulfill({ headers: CORS, status: 404, json: { error: { message: 'unknown endpoint' } } });
     const [, upload, id] = m;
@@ -100,7 +101,7 @@ export class FakeDrive {
     }
     if (method === 'POST' && upload) {
       const body = req.postDataBuffer()!;
-      const boundary = /boundary=([^;]+)/.exec(req.headers()['content-type'] || '')![1];
+      const boundary = /boundary=([^;]+)/.exec(headers['content-type'] || '')![1];
       const parts = splitMultipart(body, boundary);
       const meta = JSON.parse(parts[0].body.toString('utf8'));
       const f = this.add({ name: meta.name, mimeType: meta.mimeType, parents: meta.parents, data: parts[1].body });
