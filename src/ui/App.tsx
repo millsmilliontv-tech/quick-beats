@@ -89,7 +89,7 @@ export function App() {
 export function TopBar({ title, children }: { title: string; children?: any }) {
   return (
     <header class="topbar">
-      <h1>{title}</h1>
+      {title && <h1>{title}</h1>}
       {children}
     </header>
   );
