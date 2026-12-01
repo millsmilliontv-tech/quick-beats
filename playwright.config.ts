@@ -20,7 +20,7 @@ export default defineConfig({
       name: 'iphone',
       // Real WebKit where it has Web Audio (Linux CI). Playwright's Windows WebKit build ships without
       // Web Audio, so on Windows the iPhone profile (viewport, UA, touch) runs in Chromium instead.
-      use: { ...devices['iPhone 15'], browserName: process.platform === 'win32' ? 'chromium' : 'webkit', launchOptions: {} },
+      use: { ...devices['iPhone 15'], browserName: (process.env.IPHONE_ENGINE as any) || (process.platform === 'win32' ? 'chromium' : 'webkit'), launchOptions: {} },
     },
   ],
   webServer: live

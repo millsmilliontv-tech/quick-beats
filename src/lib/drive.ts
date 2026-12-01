@@ -182,23 +182,37 @@ export async function ensureFolder(name: string, parentId: string): Promise<stri
 }
 
 type Body = string | ArrayBuffer | Blob;
-function toBlob(b: Body, mime: string): Blob {
-  return b instanceof Blob ? b : new Blob([b], { type: mime });
+const enc = new TextEncoder();
+// Bodies are sent as plain bytes (not Blobs): simplest for fetch everywhere, and inspectable in tests.
+async function toBytes(b: Body): Promise<Uint8Array> {
+  if (typeof b === 'string') return enc.encode(b);
+  if (b instanceof ArrayBuffer) return new Uint8Array(b);
+  return new Uint8Array(await b.arrayBuffer());
+}
+function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
 }
 
 export async function createFile(parentId: string, name: string, mime: string, body: Body): Promise<string> {
   const boundary = 'qb' + Math.random().toString(36).slice(2);
   const meta = JSON.stringify({ name, parents: [parentId], mimeType: mime });
-  const multipart = new Blob(
-    [`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`, toBlob(body, mime), `\r\n--${boundary}--`],
-    { type: `multipart/related; boundary=${boundary}` },
-  );
+  const multipart = concat([
+    enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`),
+    await toBytes(body),
+    enc.encode(`\r\n--${boundary}--`),
+  ]);
   const r = await api(`${UPLOAD}/files?uploadType=multipart&fields=id`, { method: 'POST', body: multipart, headers: { 'Content-Type': `multipart/related; boundary=${boundary}` } });
   return (await r.json()).id;
 }
 
 export async function updateFile(fileId: string, mime: string, body: Body): Promise<void> {
-  await api(`${UPLOAD}/files/${fileId}?uploadType=media&fields=id`, { method: 'PATCH', body: toBlob(body, mime), headers: { 'Content-Type': mime } });
+  await api(`${UPLOAD}/files/${fileId}?uploadType=media&fields=id`, { method: 'PATCH', body: concat([await toBytes(body)]), headers: { 'Content-Type': mime } });
 }
 
 /** Create or overwrite a file by name in a folder. */

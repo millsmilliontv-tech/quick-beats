@@ -68,7 +68,7 @@ export class FakeDrive {
         body: `window.google={accounts:{oauth2:{initTokenClient:function(c){return{requestAccessToken:function(){setTimeout(function(){c.callback({access_token:${JSON.stringify(this.token)},expires_in:3599,scope:c.scope})},20)}}},revoke:function(t,cb){cb&&cb()}}}};`,
       }),
     );
-    await page.route('https://www.googleapis.com/**', (r) => {
+    await page.route((url) => url.hostname === 'www.googleapis.com', (r) => {
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
       return this.handle(r);
     });

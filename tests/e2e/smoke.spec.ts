@@ -32,6 +32,11 @@ function seedSage(drive: FakeDrive) {
   });
 }
 
+// Flow tests run without the service worker: WebKit won't let Playwright intercept requests from SW-controlled
+// pages, which would bypass the fake Drive. The SW has its own tests below (share target, offline).
+test.describe('app flows', () => {
+test.use({ serviceWorkers: 'block' });
+
 test('first sound within 3 taps of opening (demo beat)', async ({ page }) => {
   const drive = new FakeDrive();
   await setup(page, drive);
@@ -228,6 +233,8 @@ test('full flow: import → chop → steps → finish → Drive → license → 
   await expect(page.getByText('3 relinked')).toBeVisible();
   await page.locator('nav [data-tab="build"]').click();
   await expect(page.getByTestId('missing-panel')).toHaveCount(0);
+});
+
 });
 
 test('share target: manifest, service worker and POST handoff', async ({ page, browserName }) => {
