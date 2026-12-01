@@ -1,0 +1,17 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+coverage/
+.vite/
+*.wav
+*.mp3
+*.aif
+*.aiff
+*.flac
+*.pdf
+.env
+.env.*
+*.local
+.DS_Store
+Thumbs.db
